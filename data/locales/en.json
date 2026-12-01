@@ -6,6 +6,7 @@
   "app.language": "Language",
   "app.by_the": "by the",
   "app.etm": "Energy Transition Model",
+  "app.version": "Version",
 
   "index.title": "Please select a scenario",
   "index.explanation": "To use the Collections tool, you must first select a scenario in the Energy Transition Model.",

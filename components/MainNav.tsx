@@ -5,6 +5,7 @@ import LocaleMessage from './LocaleMessage';
 import LocaleSwitcher from './LocaleSwitcher';
 import SessionInformation from './SessionInformation';
 import SessionTitle from './SessionTitle';
+import VersionTag from './VersionTag';
 import pageGutter from './pageGutter';
 
 const MainNav = () => {
@@ -28,6 +29,7 @@ const MainNav = () => {
                 <LocaleMessage id="app.etm" />
               </a>
             </span>
+            <VersionTag />
           </div>
         </div>
         <SessionTitle />
