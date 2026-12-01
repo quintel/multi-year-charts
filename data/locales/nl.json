@@ -5,6 +5,7 @@
   "app.language": "Taal",
   "app.by_the": "door het",
   "app.etm": "Energietransitiemodel",
+  "app.version": "Versie",
 
   "index.title": "Selecteer een scenario",
   "index.explanation": "Selecteer eerst een scenario in het Energietransitiemodel om de Collecties tool te kunnen gebruiken.",

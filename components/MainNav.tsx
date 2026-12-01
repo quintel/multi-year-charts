@@ -29,12 +29,17 @@ const MainNav = () => {
         <div className="mr-auto flex items-center font-semibold">
           <PresentationChartLineIcon className="mr-1.5 -ml-1 h-6 w-6" />
           <LocaleMessage id="app.title" />
-          <span className="text-gray-400 text-sm">#2025.01</span>
           <span className="ml-1.5 mt-1 text-xs font-normal text-gray-400">
             <LocaleMessage id="app.by_the" />{' '}
             <a className="transition hover:text-white" href={process.env.NEXT_PUBLIC_ETMODEL_URL}>
               <LocaleMessage id="app.etm" />
             </a>
+          </span>
+          <span className="ml-3 flex items-center rounded-full border border-gray-500 px-3 py-0.5 text-sm">
+            <span className="mr-2 border-r border-gray-500 pr-2 text-[0.6875rem] font-medium uppercase tracking-wider text-gray-400">
+              <LocaleMessage id="app.version" />
+            </span>
+            <span className="font-semibold">2025</span>
           </span>
         </div>
 
