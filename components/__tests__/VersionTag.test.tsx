@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import VersionTag from '../VersionTag';
 import LocaleContext from '../../utils/LocaleContext';
