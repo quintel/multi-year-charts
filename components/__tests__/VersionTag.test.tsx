@@ -37,6 +37,6 @@ it('shows nothing when the tag cannot be fetched', async () => {
   respondWith({ ok: false });
   const { container } = renderTag();
 
-  await Promise.resolve();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(container).toBeEmptyDOMElement();
 });
