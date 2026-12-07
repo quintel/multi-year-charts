@@ -1,9 +1,11 @@
 /**
  * Data for one engine session (everything ScenarioSerializer emits), cached in Next
  *
- * The cache is invalidated by etengine, and the TTL a safety net for if an invalidation never arrives
- * TODO: Handle access to this cache somehow
+ * The cache is invalidated by etengine, and the TTL a safety net for if an invalidation never arrives.
+ * An entry answers only requests with the token it was fetched with (guests share theirs), because the
+ * engine's answer depends on who asks
  */
+import { createHash } from 'crypto';
 
 export interface CachedResponse {
   status: number;
@@ -23,14 +25,22 @@ const lastScenarioStamp = new Map<number, string>();
 const ttlMs = () => Number(process.env.COLLECTIONS_SCENARIO_CACHE_TTL_MS || 300_000);
 const maxEntries = () => Number(process.env.COLLECTIONS_SCENARIO_CACHE_MAX_ENTRIES || 500);
 
+// The token is hashed so the store holds no tokens
+const callerOf = (token: string | undefined) =>
+  token ? createHash('sha256').update(token).digest('hex') : 'guest';
+
 /** Gquery order is a caller's accident, so it must not decide whether two reads share an entry. */
-export const cacheKey = (sessionID: number, gqueries: string[]) =>
-  `${sessionID}:${[...gqueries].sort().join(',')}`;
+export const cacheKey = (sessionID: number, gqueries: string[], token: string | undefined) =>
+  `${sessionID}:${callerOf(token)}:${[...gqueries].sort().join(',')}`;
 
 const expired = (entry: Entry) => Date.now() - entry.storedAt > ttlMs();
 
-export const read = (sessionID: number, gqueries: string[]): CachedResponse | undefined => {
-  const key = cacheKey(sessionID, gqueries);
+export const read = (
+  sessionID: number,
+  gqueries: string[],
+  token: string | undefined
+): CachedResponse | undefined => {
+  const key = cacheKey(sessionID, gqueries, token);
   const entry = store.get(key);
 
   if (!entry) return undefined;
@@ -44,10 +54,15 @@ export const read = (sessionID: number, gqueries: string[]): CachedResponse | un
 };
 
 // Only a complete, successful answer is worth keeping
-export const write = (sessionID: number, gqueries: string[], response: CachedResponse) => {
+export const write = (
+  sessionID: number,
+  gqueries: string[],
+  token: string | undefined,
+  response: CachedResponse
+) => {
   if (response.status !== 200 || response.body === undefined) return;
 
-  const key = cacheKey(sessionID, gqueries);
+  const key = cacheKey(sessionID, gqueries, token);
 
   // Re-setting an existing key keeps its insertion position
   store.delete(key);

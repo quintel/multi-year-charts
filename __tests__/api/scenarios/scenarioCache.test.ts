@@ -5,6 +5,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import handler from '../../../pages/api/scenarios/[id]';
 import { reset } from '../../../utils/cache/scenarioCache';
+import { SESSION_COOKIE_NAME } from '../../../utils/sessionCookie';
 
 const ENGINE = 'http://engine.test';
 
@@ -17,10 +18,10 @@ const makeRes = () => {
   return res as NextApiResponse;
 };
 
-const readReq = (id: string, gqueries: string[]) =>
+const readReq = (id: string, gqueries: string[], token?: string) =>
   ({
     method: 'PUT',
-    cookies: {},
+    cookies: token ? { [SESSION_COOKIE_NAME]: token } : {},
     query: { id },
     body: { gqueries },
   } as unknown as NextApiRequest);
@@ -34,6 +35,12 @@ const writeReq = (id: string, gqueries: string[]) =>
   } as unknown as NextApiRequest);
 
 const calls = () => (global.fetch as jest.Mock).mock.calls;
+
+// The engine answers a private scenario to its owner only
+const engineAnswerFor = (init: { headers: Record<string, string> }) =>
+  init.headers.Authorization === 'Bearer owner-token'
+    ? { status: 200, text: async () => JSON.stringify({ gqueries: { co2: 50 } }) }
+    : { status: 404, text: async () => JSON.stringify({ errors: ['Scenario not found'] }) };
 const headerFor = (res: NextApiResponse) =>
   (res.setHeader as jest.Mock).mock.calls.find(([name]) => name === 'X-Collections-Cache')?.[1];
 
@@ -74,17 +81,36 @@ describe('a chart read', () => {
     expect(res.json).toHaveBeenCalledWith({ gqueries: { co2: 50 } });
   });
 
-  it('shares one entry between two callers, which is the point of holding it server side', async () => {
-    await handler(readReq('3', ['co2']), makeRes());
-
-    const other = {
-      ...readReq('3', ['co2']),
-      cookies: { somebody: 'else' },
-    } as unknown as NextApiRequest;
-
-    await handler(other, makeRes());
+  it('answers a signed-in caller from their own entry', async () => {
+    await handler(readReq('3', ['co2'], 'owner-token'), makeRes());
+    const res = makeRes();
+    await handler(readReq('3', ['co2'], 'owner-token'), res);
 
     expect(calls()).toHaveLength(1);
+    expect(headerFor(res)).toBe('hit');
+  });
+
+  it('does not answer a guest with what a signed-in caller was told', async () => {
+    global.fetch = jest.fn(async (_url, init) => engineAnswerFor(init)) as any;
+
+    await handler(readReq('3', ['co2'], 'owner-token'), makeRes());
+    const res = makeRes();
+    await handler(readReq('3', ['co2']), res);
+
+    expect(calls()).toHaveLength(2);
+    expect(headerFor(res)).toBe('miss');
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('does not answer one signed-in caller with what another was told', async () => {
+    global.fetch = jest.fn(async (_url, init) => engineAnswerFor(init)) as any;
+
+    await handler(readReq('3', ['co2'], 'owner-token'), makeRes());
+    const res = makeRes();
+    await handler(readReq('3', ['co2'], 'other-token'), res);
+
+    expect(calls()).toHaveLength(2);
+    expect(res.status).toHaveBeenCalledWith(404);
   });
 
   it('does not confuse two sessions', async () => {
@@ -168,6 +194,23 @@ describe('two callers arriving on a cold entry', () => {
     await both;
 
     expect(calls()).toHaveLength(2);
+  });
+
+  it('does not hand one caller the answer another is waiting for', async () => {
+    const gate = deferred();
+    global.fetch = jest.fn((_url, init) => gate.promise.then(() => engineAnswerFor(init))) as any;
+
+    const guestRes = makeRes();
+    const both = Promise.all([
+      handler(readReq('3', ['co2'], 'owner-token'), makeRes()),
+      handler(readReq('3', ['co2']), guestRes),
+    ]);
+
+    gate.resolve(undefined);
+    await both;
+
+    expect(calls()).toHaveLength(2);
+    expect(guestRes.status).toHaveBeenCalledWith(404);
   });
 
   it('leaves the key usable after a failed call', async () => {
