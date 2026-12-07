@@ -27,7 +27,7 @@ const fetchScenario = (req: NextApiRequest, sessionID: number) =>
 const inFlight = new Map<string, Promise<EngineResponse>>();
 
 const fetchOnce = (req: NextApiRequest, sessionID: number, gqueries: string[]) => {
-  const key = cache.cacheKey(sessionID, gqueries);
+  const key = cache.cacheKey(sessionID, gqueries, req.cookies[SESSION_COOKIE_NAME]);
   const waiting = inFlight.get(key);
 
   if (waiting) return waiting;
@@ -46,7 +46,7 @@ const serveRead = async (
   sessionID: number,
   gqueries: string[]
 ) => {
-  const hit = cache.read(sessionID, gqueries);
+  const hit = cache.read(sessionID, gqueries, req.cookies[SESSION_COOKIE_NAME]);
 
   if (hit) {
     res.setHeader('X-Collections-Cache', 'hit');
@@ -55,7 +55,7 @@ const serveRead = async (
 
   const answer = await fetchOnce(req, sessionID, gqueries);
 
-  cache.write(sessionID, gqueries, answer);
+  cache.write(sessionID, gqueries, req.cookies[SESSION_COOKIE_NAME], answer);
   res.setHeader('X-Collections-Cache', 'miss');
 
   return respondWith(res, answer);
