@@ -7,13 +7,13 @@
 # (NEXTAUTH_SECRET, AUTH_CLIENT_SECRET, ...) are read at request time and stay runtime env.
 
 # --- deps: install node_modules from a clean lockfile -------------------------
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile
 
 # --- builder: compile the standalone server -----------------------------------
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 # Public URLs baked into the client bundle. Defaults are placeholders; real values
@@ -45,7 +45,7 @@ COPY . .
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN yarn build
 
 # --- runner: minimal runtime -------------------------------------------------
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production \
