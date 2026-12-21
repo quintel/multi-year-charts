@@ -15,9 +15,9 @@ export default function InputsToggle() {
     const params = new URLSearchParams(search);
 
     if (value === 'all') {
-      params.set('all', 'true');
-    } else {
       params.delete('all');
+    } else {
+      params.set('all', 'false');
     }
 
     const query = params.toString();
